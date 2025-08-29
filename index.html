@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prices Explorer • DW.xls</title>
+
+  <!-- Chart & Excel parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #12161b;
+      --muted: #1a2027;
+      --text: #e6edf3;
+      --sub: #a9b2be;
+      --accent: #6ea8ff;
+      --ok: #36c275;
+      --bad: #ff6b6b;
+      --warn: #f6c14b;
+      --border: #25303a;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+      --radius: 16px
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans"
+    }
+
+    header {
+      padding: 18px 22px;
+      background: linear-gradient(180deg, #0d1117 0%, #0b0d10 100%);
+      border-bottom: 1px solid var(--border)
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: .3px
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 22px 40px
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow)
+    }
+
+    .controls {
+      display: grid;
+      gap: 14px;
+      grid-template-columns: repeat(12, 1fr);
+      padding: 16px
+    }
+
+    .controls .field {
+      grid-column: span 3;
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    .controls .field.wide {
+      grid-column: span 6
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--sub);
+      letter-spacing: .3px
+    }
+
+    select,
+    input[type="date"],
+    input[type="search"] {
+      background: var(--muted);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #0b0d10;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer
+    }
+
+    .btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border)
+    }
+
+    .status {
+      color: var(--sub);
+      font-size: 12px
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(12, 1fr)
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow)
+    }
+
+    .card h3 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      color: var(--sub)
+    }
+
+    .col-12 {
+      grid-column: span 12
+    }
+
+    .col-6 {
+      grid-column: span 6
+    }
+
+    .kpis {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(6, 1fr)
+    }
+
+    .kpi {
+      background: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      min-height: 84px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center
+    }
+
+    .kpi .label {
+      font-size: 11px;
+      color: var(--sub)
+    }
+
+    .kpi .value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 6px
+    }
+
+    .kpi.good .value {
+      color: var(--ok)
+    }
+
+    .kpi.bad .value {
+      color: var(--bad)
+    }
+
+    .kpi.warn .value {
+      color: var(--warn)
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px
+    }
+
+    .table th,
+    .table td {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 8px;
+      text-align: left;
+      white-space: nowrap
+    }
+
+    .table th {
+      color: var(--sub);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      background: var(--panel)
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      color: var(--sub)
+    }
+
+    .pill.clickable {
+      cursor: pointer;
+      user-select: none
+    }
+
+    .pill.clickable:hover {
+      background: rgba(255, 255, 255, .04);
+      border-color: #3a4652
+    }
+
+    .pill.active {
+      background: rgba(110, 168, 255, .12);
+      border-color: #6ea8ff;
+      color: #cfe1ff
+    }
+
+    /* Filters section */
+    .filters-panel {
+      padding: 16px;
+      border-top: 1px dashed var(--border)
+    }
+
+    .filters-grid {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: repeat(3, 1fr)
+    }
+
+    .filter-group {
+      padding-right: 20px;
+      border-right: 1px solid var(--border)
+    }
+
+    .filter-group:last-child {
+      border-right: none;
+      padding-right: 0
+    }
+
+    .filter-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub);
+      letter-spacing: .4px;
+      text-transform: uppercase;
+      margin: 2px 0 8px
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    /* Chart */
+    .chartWrap {
+      height: clamp(260px, 45vh, 480px);
+      position: relative
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%
+    }
+
+    .chartFsBtn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 3;
+      background: rgba(0, 0, 0, .35);
+      color: #cfe1ff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      cursor: pointer;
+      backdrop-filter: blur(2px)
+    }
+
+    .chartFsBtn:hover {
+      background: rgba(255, 255, 255, .08);
+      border-color: #3a4652
+    }
+
+    #chartWrap:fullscreen,
+    #chartWrap:-webkit-full-screen {
+      width: 100vw;
+      height: 100vh
+    }
+
+    .chartWrap.pseudoFS {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+      background: var(--bg)
+    }
+
+    @media (max-width:980px) {
+      .controls .field {
+        grid-column: span 6
+      }
+
+      .kpis {
+        grid-template-columns: repeat(3, 1fr)
+      }
+
+      .col-6 {
+        grid-column: span 12
+      }
+
+      .filters-grid {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    @media (max-width:640px) {
+      .filters-grid {
+        grid-template-columns: 1fr
+      }
+    }
+
+    /* --- filter UX helpers --- */
+    .filter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .filter-group.collapsed .chips {
+      display: none
+    }
+
+    .chips.scroll {
+      max-height: 220px;
+      overflow: auto;
+      padding-right: 4px
+    }
+
+    .filter-toggle {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--sub);
+      border-radius: 8px;
+      padding: 4px 8px;
+      cursor: pointer
+    }
+
+    .chips.scroll {
+      max-height: 220px;
+      overflow: auto;
+      padding-right: 4px;
+
+      /* hide scrollbar cross-browser */
+      scrollbar-width: none;
+      /* Firefox */
+      -ms-overflow-style: none;
+      /* IE/Edge legacy */
+    }
+
+    .chips.scroll::-webkit-scrollbar {
+      /* Chrome/Safari/Edge */
+      width: 0;
+      height: 0;
+    }
+
+    .btn.toggle {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      line-height: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Prices Explorer • DW.xls</h1>
+  </header>
+
+  <div class="wrap">
+    <section id="dw">
+      <div class="panel">
+        <div class="controls">
+          <div class="field">
+            <label>Load data</label>
+            <div class="row">
+              <button id="btnFetch" class="btn">Fetch DW.xls</button>
+              <input id="fileInput" type="file" accept=".xls,.xlsx" />
+              <span id="loadStatus" class="status">Waiting…</span>
+            </div>
+            <div class="hint">Load the default file or choose an Excel file.</div>
+          </div>
+
+          <div class="field">
+            <label>Start date</label>
+            <input id="startDate" type="date" />
+          </div>
+
+          <div class="field">
+            <label>End date</label>
+            <input id="endDate" type="date" />
+          </div>
+
+          <div class="field">
+            <label>Price metric</label>
+            <select id="priceCol"></select>
+          </div>
+
+          <div class="field wide">
+            <label>&nbsp;</label>
+            <div class="row">
+              <button id="apply" class="btn">Apply filters</button>
+              <button id="reset" class="btn secondary">Reset</button>
+              <button id="exportCsv" class="btn secondary">Export filtered CSV</button>
+              <span id="sliceStatus" class="status"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-panel">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h3 style="margin:0;color:var(--sub)">Filters</h3>
+            <div class="row">
+              <button id="clearFilters" class="btn secondary">Clear all</button>
+            </div>
+          </div>
+          <div id="filtersGrid" class="filters-grid"></div>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:16px">
+        <!-- Chart -->
+        <div class="card col-12">
+          <h3>Chart</h3>
+          <div class="chartWrap" id="chartWrap">
+            <button id="fsBtn" class="chartFsBtn" title="Enter fullscreen" aria-label="Enter fullscreen">⤢</button>
+            <canvas id="chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card col-12">
+          <h3>Summary</h3>
+          <div class="kpis" id="kpis"></div>
+        </div>
+
+        <div class="card col-6">
+          <h3>Top Highs</h3>
+          <div class="pill" id="highsInfo"></div>
+          <div style="overflow:auto;max-height:340px;margin-top:8px">
+            <table class="table" id="highsTable"></table>
+          </div>
+        </div>
+
+        <div class="card col-6">
+          <h3>Top Lows</h3>
+          <div class="pill" id="lowsInfo"></div>
+          <div style="overflow:auto;max-height:340px;margin-top:8px">
+            <table class="table" id="lowsTable"></table>
+          </div>
+        </div>
+
+        <!-- Fulfillment for single seller -->
+        <div class="card col-12" id="fulfillCard" style="display:none">
+          <h3>Fulfillment (Виконано) • <span id="fulfillSeller"></span></h3>
+          <div class="kpis" id="fulfillKpis" style="margin-bottom:12px"></div>
+          <div class="chartWrap" style="height:260px">
+            <canvas id="fulfillChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card col-12">
+          <h3>Filtered rows</h3>
+          <div class="pill" id="rowsInfo"></div>
+          <div style="overflow:auto;max-height:420px;margin-top:8px">
+            <table class="table" id="rowsTable"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // ------- Helpers -------
+      const $ = s => document.querySelector(s);
+      const fmtDate = d => new Intl.DateTimeFormat('uk-UA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      const fmtUAH = n => new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH', maximumFractionDigits: 0 }).format(n);
+      const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+      const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); const m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+      const stdev = a => { if (a.length < 2) return 0; const m = mean(a); const v = a.reduce((s, x) => s + (x - m) * (x - m), 0) / (a.length - 1); return Math.sqrt(v); }
+      const escapeHtml = s => String(s).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+      const toISO = d => d.toISOString().slice(0, 10);
+      function calcMaxTicks() { const w = els.chartWrap?.clientWidth || window.innerWidth || 360; return Math.max(3, Math.floor(w / 70)) }
+      function formatTickLabel(iso, maxTicks) { const d = new Date(iso + 'T00:00:00Z'); if (maxTicks <= 6) return String(d.getUTCFullYear()); return d.toLocaleDateString('uk-UA', { year: '2-digit', month: '2-digit' }); }
+
+      // Column finders (case-insensitive, tolerant to spaces)
+      const normalizeHeader = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      function findColumn(headers, candidates) {
+        const set = new Map(headers.map(h => [normalizeHeader(h), h]));
+        for (const c of candidates) {
+          const key = normalizeHeader(c);
+          if (set.has(key)) return set.get(key);
+          // partial contains
+          for (const [k, orig] of set.entries()) {
+            if (k.includes(key)) return orig;
+          }
+        }
+        return null;
+      }
+
+      // ------- State -------
+      let RAW_ROWS = [];            // parsed from Excel (array of objects)
+      let DATE_COL = null;          // resolved date column
+      let PRICE_COL = null;         // resolved price column
+      let FULFILL_COL = null;       // 'Выполнено' column (percent)
+      let HEADERS = [];
+
+      let DATE_MIN = null, DATE_MAX = null;
+      let FILTER_DEFS = [];         // [{key:'Seller name', label:'Seller', values:[...]}]
+      const FILTER_STATE = new Map(); // key -> Set(selected values) (empty Set => all)
+
+      let chart = null, fulfillChart = null;
+
+      const HEAVY_LABELS = ['Seller', 'Silo/Plant', 'Delivery point'];
+
+      const els = {
+        btnFetch: $('#btnFetch'), fileInput: $('#fileInput'), loadStatus: $('#loadStatus'),
+        startDate: $('#startDate'), endDate: $('#endDate'), priceCol: $('#priceCol'),
+        apply: $('#apply'), reset: $('#reset'), exportCsv: $('#exportCsv'), sliceStatus: $('#sliceStatus'),
+        filtersGrid: $('#filtersGrid'), clearFilters: $('#clearFilters'),
+        canvas: $('#chart'), chartWrap: $('#chartWrap'), fsBtn: $('#fsBtn'),
+        kpis: $('#kpis'), highsInfo: $('#highsInfo'), lowsInfo: $('#lowsInfo'),
+        highsTable: $('#highsTable'), lowsTable: $('#lowsTable'),
+        rowsTable: $('#rowsTable'), rowsInfo: $('#rowsInfo'),
+        fulfillCard: $('#fulfillCard'), fulfillSeller: $('#fulfillSeller'),
+        fulfillKpis: $('#fulfillKpis'), fulfillCanvas: $('#fulfillChart')
+      };
+
+      // Candidate columns
+      const DATE_CANDS = ['Trade date', 'Дата сделки', 'Дата торгів', 'Дата'];
+      const PRICE_CANDS = [
+        'Parity plant with VAT', 'Parity plant with VAT, UAH/mt', 'Parity plant w/ VAT',
+        'Паритет завод с НДС', 'Паритет завод, з ПДВ', 'Price, UAH/mt with VAT', 'Цена, грн/т, с НДС'
+      ];
+      const PRICE_FALLBACKS = ['Price with VAT', 'Ціна з ПДВ', 'Цена с НДС'];
+      const FULFILL_CANDS = ['Выполнено', 'Виконано', 'Fulfilled', 'Completion', 'Выполнено, %'];
+
+      // Green-filter-like columns (pick those that exist)
+      const FILTER_CAND_GROUPS = [
+        { label: 'Seller', cands: ['Seller name', 'Продавец', 'Компанія продавець'] },
+        { label: 'Counterparty', cands: ['Farmer/Trader', 'Покупатель', 'Контрагент'] },
+        { label: 'Commodity', cands: ['Commodity', 'Культура', 'Товар'] },
+        { label: 'Delivery term', cands: ['Delivery term', 'Умови поставки', 'Базис поставки'] },
+        { label: 'Silo/Plant', cands: ['Silo/Plant', 'Elevator', 'Елеватор', 'Склад'] },
+        { label: 'Delivery point', cands: ['Delivery point', 'Порт/пункт поставки', 'Пункт поставки'] },
+        { label: 'Season', cands: ['Season', 'Сезон'] }
+      ];
+
+      // -------- Excel parsing --------
+      async function fetchDefault() {
+        try {
+          els.loadStatus.textContent = 'Fetching DW.xls…';
+          const res = await fetch('DW.xls', { cache: 'no-cache' }); if (!res.ok) throw new Error(res.statusText);
+          const ab = await res.arrayBuffer();
+          onExcel(ab, 'DW.xls');
+          els.loadStatus.textContent = 'Loaded DW.xls ✔';
+        } catch (e) { console.error(e); els.loadStatus.textContent = 'Fetch failed. Load a file manually.'; }
+      }
+      function onFileChosen(file) {
+        const r = new FileReader();
+        r.onload = () => { try { onExcel(r.result, file.name); els.loadStatus.textContent = `Loaded ${file.name} ✔`; } catch (e) { console.error(e); els.loadStatus.textContent = 'Invalid file'; } };
+        r.readAsArrayBuffer(file);
+      }
+      function onExcel(arrayBuffer, name) {
+        const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true, cellNF: true, cellText: false });
+        const wsName = wb.SheetNames[0];
+        const ws = wb.Sheets[wsName];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: null, raw: false, cellDates: true });
+        RAW_ROWS = rows;
+        HEADERS = Object.keys(rows[0] || {});
+
+        // Resolve columns
+        DATE_COL = findColumn(HEADERS, DATE_CANDS);
+        PRICE_COL = findColumn(HEADERS, PRICE_CANDS) || findColumn(HEADERS, PRICE_FALLBACKS);
+        FULFILL_COL = findColumn(HEADERS, FULFILL_CANDS);
+
+        if (!DATE_COL || !PRICE_COL) {
+          alert('Could not detect required columns (Trade date / Price). Please ensure DW.xls contains them.');
+          return;
+        }
+
+        // Date range
+        const ds = rows.map(r => toDate(r[DATE_COL])).filter(Boolean).sort((a, b) => a - b);
+        DATE_MIN = ds[0]; DATE_MAX = ds[ds.length - 1];
+        els.startDate.min = toISO(DATE_MIN); els.startDate.max = toISO(DATE_MAX);
+        els.endDate.min = toISO(DATE_MIN); els.endDate.max = toISO(DATE_MAX);
+        els.startDate.value = toISO(DATE_MIN); els.endDate.value = toISO(DATE_MAX);
+
+        // Price dropdown (offer a few numeric columns)
+        const numericCols = HEADERS.filter(h => rows.some(r => toNum(r[h]) != null));
+        const priceOptions = Array.from(new Set([PRICE_COL, ...PRICE_CANDS, ...PRICE_FALLBACKS]))
+          .map(c => findColumn(HEADERS, [c])).filter(Boolean);
+        const finalOpts = [...new Set([...priceOptions, ...numericCols])];
+        els.priceCol.innerHTML = finalOpts.map(h => `<option value="${escapeHtml(h)}"${h === PRICE_COL ? ' selected' : ''}>${escapeHtml(h)}</option>`).join('');
+
+        // Build filters from available columns
+        FILTER_DEFS = FILTER_CAND_GROUPS.map(g => {
+          const key = findColumn(HEADERS, g.cands);
+          if (!key) return null;
+          const values = uniqueSorted(rows.map(r => normStr(r[key])).filter(Boolean));
+          return { key, label: g.label, values };
+        }).filter(Boolean);
+
+        FILTER_STATE.clear();
+        FILTER_DEFS.forEach(f => FILTER_STATE.set(f.key, new Set()));
+
+        buildFiltersUI();
+        render();
+      }
+
+      function toDate(v) {
+        if (v instanceof Date && !isNaN(v)) return v;
+        if (typeof v === 'number') { // Excel serial?
+          const d = XLSX.SSF.parse_date_code(v); if (!d) return null;
+          return new Date(Date.UTC(d.y, d.m - 1, d.d));
+        }
+        if (typeof v === 'string') {
+          // try DD.MM.YYYY or YYYY-MM-DD
+          const m = v.trim().match(/^(\d{2})[.\-/](\d{2})[.\-/](\d{4})$/);
+          if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+          const d = new Date(v); if (!isNaN(d)) return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        }
+        return null;
+      }
+      function toNum(v) {
+        if (v == null) return null;
+        if (typeof v === 'number') return isFinite(v) && v !== 0 ? v : null;
+        const s = String(v).replace(/\s+/g, '').replace(',', '.').replace('%', '');
+        const n = parseFloat(s); return isFinite(n) && n !== 0 ? n : null;
+      }
+      const normStr = v => String(v ?? '').trim();
+      const uniqueSorted = arr => Array.from(new Set(arr)).sort((a, b) => a.localeCompare(b, 'uk'));
+
+      // -------- Filters UI --------
+      function buildFiltersUI() {
+        const html = FILTER_DEFS.map(f => {
+          const isHeavy = HEAVY_LABELS.includes(f.label);
+          const chips =
+            [`<span class="pill clickable active" data-all="1" data-key="${escapeHtml(f.key)}">All</span>`]
+              .concat(f.values.map(v =>
+                `<span class="pill clickable" data-key="${escapeHtml(f.key)}" data-val="${escapeHtml(v)}">${escapeHtml(v)}</span>`
+              )).join(' ');
+          return `
+      <div class="filter-group" data-group="${escapeHtml(f.key)}">
+        <div class="filter-head">
+          <div class="filter-title">${escapeHtml(f.label)}</div>
+          ${isHeavy ? `
+            <div class="row">
+              <input class="filter-search" type="search" placeholder="Search…" data-key="${escapeHtml(f.key)}" />
+            </div>` : ``}
+        </div>
+        <div class="chips ${isHeavy ? 'scroll' : ''}" data-chips="${escapeHtml(f.key)}">${chips}</div>
+      </div>`;
+        }).join('');
+        els.filtersGrid.innerHTML = html;
+      }
+
+      function currentFilters() {
+        const start = new Date(els.startDate.value + 'T00:00:00Z');
+        const end = new Date(els.endDate.value + 'T00:00:00Z');
+        const price = els.priceCol.value;
+        const filters = {};
+        for (const def of FILTER_DEFS) {
+          const set = FILTER_STATE.get(def.key); filters[def.key] = set && set.size ? new Set(set) : null;
+        }
+        return { start, end, price, filters };
+      }
+
+      function applyFilterRow(r, f) {
+        const d = toDate(r[DATE_COL]); if (!d || d < f.start || d > f.end) return false;
+        for (const def of FILTER_DEFS) {
+          const sel = f.filters[def.key];
+          if (sel && !sel.has(normStr(r[def.key]))) return false;
+        }
+        return toNum(r[f.price]) != null;
+      }
+
+      // -------- Rendering --------
+      function groupBy(arr, keyFn) {
+        const m = new Map(); for (const x of arr) { const k = keyFn(x); const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } return m;
+      }
+
+      function render() {
+        if (!RAW_ROWS.length) return;
+        const f = currentFilters();
+
+        const rows = RAW_ROWS.filter(r => applyFilterRow(r, f));
+        const byDate = groupBy(rows, r => toISO(toDate(r[DATE_COL])));
+        const labels = Array.from(byDate.keys()).sort();
+        const series = labels.map(iso => {
+          const vals = (byDate.get(iso) || []).map(r => toNum(r[f.price])).filter(v => v != null);
+          return vals.length ? mean(vals) : null;
+        });
+
+        // Chart
+        const yb = (() => { const vals = series.filter(v => Number.isFinite(v)); if (!vals.length) return {}; let min = Math.min(...vals), max = Math.max(...vals); if (min === max) { const pad = Math.max(1, Math.abs(min) * .05); return { suggestedMin: min - pad, suggestedMax: max + pad }; } const pad = Math.max(1, (max - min) * .08); return { suggestedMin: min - pad, suggestedMax: max + pad }; })();
+        const maxTicks = calcMaxTicks();
+        if (chart) chart.destroy();
+        chart = new Chart(els.canvas.getContext('2d'), {
+          type: 'line',
+          data: { labels, datasets: [{ label: f.price, data: series, borderWidth: 2.5, borderColor: '#6ea8ff', pointRadius: 0, tension: .25 }] },
+          options: {
+            responsive: true, maintainAspectRatio: false, spanGaps: true,
+            scales: {
+              x: { ticks: { color: '#a9b2be', maxRotation: 0, minRotation: 0, autoSkip: true, autoSkipPadding: 12, maxTicksLimit: maxTicks, callback: (_, i) => formatTickLabel(labels[i], maxTicks) }, grid: { color: 'rgba(37,48,58,0.5)' } },
+              y: { ticks: { color: '#a9b2be', callback: v => fmtUAH(v) }, grid: { color: 'rgba(37,48,58,0.5)' }, ...yb }
+            },
+            plugins: { legend: { labels: { color: '#e6edf3' } }, tooltip: { callbacks: { title: c => c[0]?.label || '', label: c => `${c.dataset.label}: ${fmtUAH(c.parsed.y)}` } } }
+          }
+        });
+
+        els.sliceStatus.textContent = `${rows.length} rows`;
+
+        // KPIs (price)
+        const statRows = labels.flatMap((iso, i) => Number.isFinite(series[i]) ? [{ dateISO: iso, value: series[i] }] : []);
+        const values = statRows.map(r => r.value);
+        const minV = Math.min(...values), maxV = Math.max(...values);
+        const minISO = (statRows.find(r => r.value === minV) || {}).dateISO || '';
+        const maxISO = (statRows.find(r => r.value === maxV) || {}).dateISO || '';
+        const chg = (() => { const v = values.filter(Number.isFinite); return v.length > 1 && v[0] !== 0 ? (v[v.length - 1] - v[0]) / v[0] * 100 : null })();
+        const parts = [];
+        parts.push(kpi('Observations', String(rows.length || 0)));
+        if (values.length) {
+          parts.push(kpi('Min', fmtUAH(minV), 'bad', new Date(minISO + 'T00:00:00Z') ? fmtDate(new Date(minISO + 'T00:00:00Z')) : ''));
+          parts.push(kpi('Max', fmtUAH(maxV), 'good', new Date(maxISO + 'T00:00:00Z') ? fmtDate(new Date(maxISO + 'T00:00:00Z')) : ''));
+          parts.push(kpi('Mean', fmtUAH(mean(values))));
+          parts.push(kpi('Median', fmtUAH(median(values))));
+          parts.push(kpi('StDev', fmtUAH(stdev(values)), 'warn'));
+          if (chg != null) parts.push(kpi('Change', `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`, chg >= 0 ? 'good' : 'bad'));
+        }
+        els.kpis.innerHTML = parts.join('');
+
+        // Highs/Lows tables
+        const flatRows = [...rows].map(r => ({
+          date: toDate(r[DATE_COL]),
+          iso: toISO(toDate(r[DATE_COL])),
+          price: toNum(r[f.price]),
+          seller: getFilterValue(r, 'Seller name') || getFilterValue(r, 'Продавец') || getFilterValue(r, 'Компанія продавець') || '—',
+          commodity: getFilterValue(r, 'Commodity') || getFilterValue(r, 'Культура') || '—'
+        })).filter(r => r.price != null);
+
+        const highs = [...flatRows].sort((a, b) => b.price - a.price).slice(0, 10);
+        const lows = [...flatRows].sort((a, b) => a.price - b.price).slice(0, 10);
+        els.highsInfo.textContent = `${highs.length} records`;
+        els.lowsInfo.textContent = `${lows.length} records`;
+        renderTable(els.highsTable, ['Date', 'Seller', 'Commodity', 'Price'], highs.map(r => [fmtDate(r.date), r.seller, r.commodity, fmtUAH(r.price)]));
+        renderTable(els.lowsTable, ['Date', 'Seller', 'Commodity', 'Price'], lows.map(r => [fmtDate(r.date), r.seller, r.commodity, fmtUAH(r.price)]));
+
+        // Full rows table (compact)
+        renderTable(els.rowsTable, ['Date', 'Seller', 'Commodity', 'Price'], flatRows.slice(0, 1000).map(r => [fmtDate(r.date), r.seller, r.commodity, fmtUAH(r.price)]));
+        els.rowsInfo.textContent = `${flatRows.length} rows (showing up to 1000)`;
+
+        // Fulfillment (single seller)
+        const sellerKey = findColumn(HEADERS, ['Seller name', 'Продавец', 'Компанія продавець']);
+        const selectedSellers = sellerKey ? (FILTER_STATE.get(sellerKey)?.size || 0) : 0;
+        if (sellerKey && FULFILL_COL && selectedSellers === 1) {
+          const sellerName = [...FILTER_STATE.get(sellerKey)][0];
+          els.fulfillSeller.textContent = sellerName;
+          const rowsSel = RAW_ROWS.filter(r => normStr(r[sellerKey]) === sellerName && applyFilterRow(r, f));
+          const byD = groupBy(rowsSel, r => toISO(toDate(r[DATE_COL])));
+          const labs = Array.from(byD.keys()).sort();
+          const seriesF = labs.map(iso => {
+            const vals = (byD.get(iso) || []).map(r => toNum(r[FULFILL_COL])).filter(v => v != null);
+            return vals.length ? mean(vals) : null;
+          }).filter(v => v != null);
+          const valsF = [...seriesF];
+
+          const k = []
+          if (valsF.length) {
+            k.push(kpi('Avg fulfillment', `${mean(valsF).toFixed(1)}%`));
+            k.push(kpi('Median', `${median(valsF).toFixed(1)}%`));
+            k.push(kpi('Min', `${Math.min(...valsF).toFixed(1)}%`, 'bad'));
+            k.push(kpi('Max', `${Math.max(...valsF).toFixed(1)}%`, 'good'));
+          }
+          els.fulfillKpis.innerHTML = k.join('');
+          els.fulfillCard.style.display = '';
+
+          if (fulfillChart) fulfillChart.destroy();
+          fulfillChart = new Chart(els.fulfillCanvas.getContext('2d'), {
+            type: 'line',
+            data: {
+              labels: labs, datasets: [{
+                label: 'Виконано %', data: labs.map(iso => {
+                  const vals = (byD.get(iso) || []).map(r => toNum(r[FULFILL_COL])).filter(v => v != null);
+                  return vals.length ? mean(vals) : null;
+                }), borderWidth: 2.5, borderColor: '#27e1ae', pointRadius: 0, tension: .25
+              }]
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false, spanGaps: true,
+              scales: {
+                x: { ticks: { color: '#a9b2be', maxRotation: 0, minRotation: 0, autoSkip: true, autoSkipPadding: 12, maxTicksLimit: calcMaxTicks(), callback: (_, i) => formatTickLabel(labs[i], calcMaxTicks()) }, grid: { color: 'rgba(37,48,58,0.5)' } },
+                y: { ticks: { color: '#a9b2be', callback: v => `${v}%` }, grid: { color: 'rgba(37,48,58,0.5)' } }
+              },
+              plugins: { legend: { labels: { color: '#e6edf3' } } }
+            }
+          });
+        } else {
+          els.fulfillCard.style.display = 'none';
+          if (fulfillChart) { fulfillChart.destroy(); fulfillChart = null; }
+        }
+      }
+
+      function getFilterValue(row, headerGuess) {
+        const h = findColumn(HEADERS, [headerGuess]); return h ? row[h] : null;
+      }
+
+      function kpi(label, value, mood, sub) {
+        return `<div class="kpi ${mood || ''}">
+      <div class="label">${escapeHtml(label)}</div>
+      <div class="value">${escapeHtml(value)}</div>
+      ${sub ? `<div class="label" style="margin-top:6px">${escapeHtml(sub)}</div>` : ''}
+    </div>`;
+      }
+
+      function renderTable(el, heads, rows) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        const thead = document.createElement('thead'); const trh = document.createElement('tr');
+        heads.forEach(h => { const th = document.createElement('th'); th.textContent = h; trh.appendChild(th); }); thead.appendChild(trh);
+        const tbody = document.createElement('tbody');
+        if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = heads.length; td.textContent = '—'; tr.appendChild(td); tbody.appendChild(tr); }
+        else rows.forEach(r => { const tr = document.createElement('tr'); r.forEach(c => { const td = document.createElement('td'); td.textContent = String(c); tr.appendChild(td); }); tbody.appendChild(tr); });
+        el.appendChild(thead); el.appendChild(tbody);
+      }
+
+      // -------- CSV export --------
+      function exportCsv() {
+        if (!RAW_ROWS.length) return;
+        const f = currentFilters();
+        const rows = RAW_ROWS.filter(r => applyFilterRow(r, f));
+        if (!rows.length) return;
+        const out = [['date', 'price', 'price_col', ...FILTER_DEFS.map(d => d.key)]];
+        for (const r of rows) {
+          const dateISO = toISO(toDate(r[DATE_COL]));
+          const price = toNum(r[f.price]);
+          const extras = FILTER_DEFS.map(d => normStr(r[d.key] ?? ''));
+          out.push([dateISO, price ?? '', f.price, ...extras]);
+        }
+        const csv = out.map(r => r.map(v => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'dw_filtered.csv'; document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 100);
+      }
+
+      // -------- Fullscreen --------
+      function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null }
+      function inFullscreen() { return fsElement() === els.chartWrap || els.chartWrap.classList.contains('pseudoFS') }
+      function updateFsBtn() { if (inFullscreen()) { els.fsBtn.textContent = '⤡'; els.fsBtn.title = 'Exit fullscreen'; } else { els.fsBtn.textContent = '⤢'; els.fsBtn.title = 'Enter fullscreen'; } }
+      async function enterFs() { try { if (els.chartWrap.requestFullscreen) { await els.chartWrap.requestFullscreen({ navigationUI: 'hide' }) } else if (els.chartWrap.webkitRequestFullscreen) { els.chartWrap.webkitRequestFullscreen() } else throw 0; } catch { els.chartWrap.classList.add('pseudoFS'); onFsChange(); } }
+      async function exitFs() { try { if (document.exitFullscreen) { await document.exitFullscreen() } else if (document.webkitExitFullscreen) { document.webkitExitFullscreen() } else throw 0; } catch { els.chartWrap.classList.remove('pseudoFS'); onFsChange(); } }
+      let _rt = null; function schedule() { clearTimeout(_rt); _rt = setTimeout(() => render(), 120) }
+      function onFsChange() { updateFsBtn(); schedule(); }
+
+      // -------- Events --------
+      els.btnFetch.addEventListener('click', fetchDefault);
+      els.fileInput.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) onFileChosen(f); });
+      els.apply.addEventListener('click', render);
+      els.reset.addEventListener('click', () => {
+        if (!RAW_ROWS.length) return;
+        els.startDate.value = toISO(DATE_MIN); els.endDate.value = toISO(DATE_MAX);
+        els.priceCol.value = PRICE_COL;
+        FILTER_STATE.forEach(set => set.clear());
+        buildFiltersUI();
+        render();
+      });
+      els.exportCsv.addEventListener('click', exportCsv);
+      ['change'].forEach(ev => {
+        els.startDate.addEventListener(ev, render);
+        els.endDate.addEventListener(ev, render);
+        els.priceCol.addEventListener(ev, render);
+      });
+
+      els.filtersGrid.addEventListener('input', e => {
+        const s = e.target.closest('.filter-search'); if (!s) return;
+        const key = s.getAttribute('data-key');
+        const q = s.value.trim().toLowerCase();
+        const wrap = els.filtersGrid.querySelector(`.chips[data-chips="${CSS.escape(key)}"]`);
+        wrap.querySelectorAll('.pill').forEach(p => {
+          if (p.hasAttribute('data-all')) { p.style.display = 'inline-block'; return; }
+          const v = (p.getAttribute('data-val') || '').toLowerCase();
+          p.style.display = v.includes(q) ? 'inline-block' : 'none';
+        });
+      });
+
+      // Filter chip clicks (event delegation)
+      els.filtersGrid.addEventListener('click', e => {
+        const t = e.target.closest('.pill.clickable'); if (!t) return;
+        const key = t.getAttribute('data-key');
+        const all = t.hasAttribute('data-all');
+        const set = FILTER_STATE.get(key);
+        if (all) {
+          set.clear();
+          // set "All" active, others inactive
+          const wrap = els.filtersGrid.querySelector(`[data-chips="${CSS.escape(key)}"]`);
+          wrap.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+          wrap.querySelector('.pill[data-all="1"]').classList.add('active');
+        } else {
+          const val = t.getAttribute('data-val');
+          if (set.has(val)) { set.delete(val); t.classList.remove('active'); }
+          else { set.add(val); t.classList.add('active'); }
+          // toggle "All"
+          const wrap = els.filtersGrid.querySelector(`[data-chips="${CSS.escape(key)}"]`);
+          const allEl = wrap.querySelector('.pill[data-all="1"]');
+          if (set.size) { allEl.classList.remove('active'); } else { allEl.classList.add('active'); }
+        }
+        render();
+      });
+      els.clearFilters.addEventListener('click', () => {
+        FILTER_STATE.forEach(s => s.clear());
+        buildFiltersUI(); render();
+      });
+
+      // Fullscreen
+      els.fsBtn.addEventListener('click', () => { inFullscreen() ? exitFs() : enterFs(); });
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+      window.addEventListener('resize', schedule);
+
+      // Auto-load default (optional)
+      // fetchDefault();
+
+    })();
+  </script>
+</body>
+
+</html>
